@@ -1,0 +1,19 @@
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.env/
+
+# Generated reports
+reports/*.json
+reports/*.txt
+
+# Editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
