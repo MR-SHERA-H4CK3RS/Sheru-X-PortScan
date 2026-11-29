@@ -23,7 +23,7 @@ COMMON_SERVICES = {
 }
 
 
-def scan_port(target, port, timeout=0.8):
+def scan_port(target, port, timeout=2.0):
     try:
         with socket.socket(
             socket.AF_INET,
@@ -31,22 +31,24 @@ def scan_port(target, port, timeout=0.8):
         ) as sock:
 
             sock.settimeout(timeout)
+
             result = sock.connect_ex((target, port))
 
             if result == 0:
-                service = COMMON_SERVICES.get(
-                    port,
-                    "UNKNOWN"
-                )
-
                 return {
                     "port": port,
                     "state": "open",
-                    "service": service
+                    "service": COMMON_SERVICES.get(
+                        port, "UNKNOWN"
+                    )
                 }
 
-    except OSError:
-        pass
+    except OSError as error:
+        return {
+            "port": port,
+            "state": "error",
+            "service": str(error)
+        }
 
     return None
 
@@ -55,10 +57,13 @@ def scan_ports(
     target,
     start_port=1,
     end_port=1024,
-    max_workers=50
+    max_workers=20
 ):
     if not 1 <= start_port <= end_port <= 65535:
         raise ValueError("Invalid port range")
+
+    if not 1 <= max_workers <= 100:
+        raise ValueError("Invalid worker count")
 
     try:
         socket.gethostbyname(target)
@@ -71,15 +76,15 @@ def scan_ports(
         max_workers=max_workers
     ) as executor:
 
-        futures = [
-            executor.submit(scan_port, target, port)
+        futures = {
+            executor.submit(scan_port, target, port): port
             for port in range(start_port, end_port + 1)
-        ]
+        }
 
         for future in as_completed(futures):
             result = future.result()
 
-            if result:
+            if result and result["state"] == "open":
                 results.append(result)
 
     return sorted(results, key=lambda item: item["port"])
@@ -115,3 +120,4 @@ if __name__ == "__main__":
 
     except ValueError as error:
         print(f"[!] {error}")
+                        
